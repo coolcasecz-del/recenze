@@ -1,0 +1,48 @@
+name: Recenze z Heureky
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: recenze
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Stáhnout recenze a vygenerovat widget
+        env:
+          HEUREKA_REVIEW_URL: ${{ secrets.HEUREKA_REVIEW_URL }}
+        run: python heureka_recenze.py --brand "Mobiwear" --out dist
+      - name: Uložit archiv recenzí
+        run: |
+          git config user.name "recenze-bot"
+          git config user.email "recenze-bot@users.noreply.github.com"
+          git add archiv-recenzi.json
+          git diff --cached --quiet || git commit -m "Aktualizace archivu recenzí"
+          git push
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
